@@ -18,12 +18,12 @@ with no delay, a cycle that would keep sending forever, a suppressed contact who
 receives a campaign because the suppression check lived in a different service. This
 engine puts those rules in one place and makes them observable.
 
-## What This Proves
+## What the tests cover
 
-- **Flow validation before runtime.** `validateFlow` checks for a missing trigger, unreachable nodes, edges that point at nothing, waits without a positive delay, sends without a template, and cycles. Cycles are reported with the actual path, for example `a -> b -> a`, not just a boolean. A flow that fails validation cannot be executed: `runFlow` throws instead of half sending a series.
-- **Suppression as a first class rule.** Consent is not a filter applied to the export. Every send consults the user record at the moment of send, so a contact who unsubscribes mid journey is blocked on the next message while still being allowed through conditions, tags, and waits. Suppressed sends are recorded as `suppressed` actions rather than silently disappearing.
-- **Virtual clock determinism.** Waiting advances a per user counter, not a wall clock. Two runs over the same inputs produce identical timelines, which makes journey behaviour testable with `deepEqual` instead of timing hacks. The synthetic cohort is generated from a seeded PRNG, so the demo numbers also repeat.
-- **Duplicate send discipline.** Each user carries a set of templates already sent. A second send of the same template in the same journey is recorded as `duplicate_skipped`. This is the small guard that prevents a loop or a reconverging branch from double mailing a contact.
+- Validation before runtime: missing trigger, unreachable nodes, edges pointing at nothing, waits without a delay, sends without a template, and cycles. Cycles are reported with the actual path, like `a -> b -> a`, not just a boolean. A flow that fails validation cannot execute; `runFlow` throws rather than half sending a series.
+- Suppression at send time: every send consults the user record at the moment of sending, so an unsubscribe that lands mid journey blocks the next message while conditions, tags, and waits still apply. Suppressed sends are recorded as `suppressed` actions, not dropped silently.
+- Determinism: waits advance a per-user counter, not a wall clock. Two runs over the same inputs produce identical timelines, which lets the tests use `deepEqual` instead of timing hacks. The synthetic cohort comes from a seeded PRNG, so the demo numbers repeat too.
+- No double mailing: each user carries a set of templates already sent. A second send of the same template is recorded as `duplicate_skipped`, which is what stops a reconverging branch from mailing the same contact twice.
 
 ## Run the tests
 
@@ -112,15 +112,15 @@ tests/logic.test.mjs          node:test suite
 .github/workflows/ci.yml      Node 22, npm test on push and pull request
 ```
 
-## Trade-offs at production scale
+## If this ran for real
 
-The engine is honest about being a single process simulation. A real deployment needs:
+This is a single-process simulation. A real deployment needs:
 
-- **Persistence across restarts.** Journey state, pending waits, and the sent template ledger must survive deploys. Here they live in memory for the length of one call, so a crash loses in flight journeys.
-- **Timezone aware delays.** `delayHours` is a duration, not a schedule. Real campaigns need quiet hours, local send windows, and daylight saving behaviour, which means storing an absolute next run time plus a zone.
-- **Channel rate limits.** Sends are counted, not throttled. Production needs per channel quotas, provider backoff, and a queue that can absorb a spike without dropping the journey.
-- **Backpressure and ordering.** One pass over 200 users is instant. Millions of users need chunked workers, idempotent send keys, and a durable retry policy so a failed provider call is neither lost nor duplicated.
-- **Event triggered entry.** The trigger here admits a supplied list. Production entry is usually an event stream with deduplication, re entry rules, and a decision about whether an in flight journey restarts or resumes.
+- Persistence across restarts. Journey state, pending waits, and the sent template ledger must survive deploys. Here they live in memory for the length of one call, so a crash loses in-flight journeys.
+- Timezone-aware delays. `delayHours` is a duration, not a schedule. Real campaigns need quiet hours, local send windows, and daylight saving behavior, which means an absolute next-run time plus a zone.
+- Channel rate limits. Sends are counted, not throttled. Production needs per-channel quotas, provider backoff, and a queue that absorbs spikes without dropping journeys.
+- Backpressure and ordering. One pass over 200 users is instant. Millions need chunked workers, idempotent send keys, and durable retries so a failed provider call is neither lost nor duplicated.
+- Event-triggered entry. The trigger here admits a supplied list. Production entry is usually an event stream with dedup, re-entry rules, and a decision about whether an in-flight journey restarts or resumes.
 
 ## License
 
