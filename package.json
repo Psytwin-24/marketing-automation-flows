@@ -1,0 +1,21 @@
+{
+  "name": "marketing-automation-flows",
+  "version": "1.0.0",
+  "description": "Marketing automation flow engine with static validation, suppression rules, and a deterministic virtual clock.",
+  "type": "module",
+  "main": "src/logic.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "marketing-automation",
+    "journey-orchestration",
+    "flow-engine",
+    "virtual-clock"
+  ],
+  "author": "Safwan Khalid",
+  "license": "MIT"
+}
